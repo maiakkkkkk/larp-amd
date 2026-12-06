@@ -33,6 +33,8 @@ pub enum Target {
     /// The driver's low latency mode (`larp_gpu::reflex`): 0 off, 1 on,
     /// 2 on with boost.
     Reflex,
+    /// AMD Radeon Anti-Lag 2 (`larp_gpu::antilag`): 0 off, 1 on.
+    AntiLag2,
     /// What answers the title's upscaler (`larp_gpu::dlss`): 0 the
     /// title's own, 1 DLSS, 2 FSR.
     Upscaler,
@@ -41,9 +43,6 @@ pub enum Target {
     Sharpening,
     /// Live exposure brightness offset in EV (`larp_gpu::planes`): -2.0 to +2.0.
     Exposure,
-    /// The window as a borderless one over its monitor (`larp_gpu::host::ask_borderless`):
-    /// 0 off, 1 on.
-    Borderless,
     HudPlacement,
     HudScale,
     /// The pictures frame generation makes to each of the title's frames
@@ -54,12 +53,12 @@ pub enum Target {
     /// The levels below the title's choice every streamed texture is asked
     /// for (`larp_gpu::cardmem` `ask_texture_drop`): 0 to 2.
     TextureDetail,
-    /// The title's first-person view (`larp_hle::firstperson`): 0 off,
-    /// 1 on.
-    FirstPerson,
     /// Opt-in NVAPI CPU-Visible VRAM (CVV) for NVIDIA GPUs with Resizable BAR /
     /// expanded BAR1 (> 256 MiB) when D3D12 `GPU_UPLOAD` is unavailable: 0 off, 1 on.
     NvapiCvv,
+    /// The title's first-person view (`larp_hle::firstperson`): 0 off,
+    /// 1 on.
+    FirstPerson,
     /// Display language for the layer's menu, overlay and advisor
     /// (`larp_core::i18n`): index into `LANGUAGE_TAGS`, or `None` for auto.
     Language,
@@ -80,16 +79,16 @@ impl Target {
             Target::UpscalerScale => Some("performance"),
             Target::Sharpening => Some("off"),
             Target::Exposure => Some("0.0 EV"),
-            Target::Borderless => Some("as the window is (Alt+Enter switches)"),
             Target::HudPlacement => Some("centered"),
             Target::HudScale => Some("100%"),
             Target::Reflex => Some("on"),
+            Target::AntiLag2 => Some("off"),
             Target::FrameGeneration => Some("off"),
             Target::FrameGenerator => Some("DLSS where the card has it, else FSR"),
             Target::TextureDetail => Some("full"),
-            Target::Language => Some("English"),
-            Target::FirstPerson => Some("off"),
             Target::NvapiCvv => Some("off"),
+            Target::Language => Some("auto"),
+            Target::FirstPerson => Some("off"),
         }
     }
 
@@ -100,17 +99,17 @@ impl Target {
             Target::Field { .. } | Target::OutputSize { .. } => true,
             Target::UpscalerScale
             | Target::Reflex
+            | Target::AntiLag2
             | Target::Upscaler
             | Target::Sharpening
             | Target::HudPlacement
             | Target::HudScale
             | Target::Exposure
-            | Target::Borderless
             | Target::FrameGeneration
             | Target::FrameGenerator
             | Target::TextureDetail
-            | Target::FirstPerson
             | Target::NvapiCvv
+            | Target::FirstPerson
             | Target::Language => false,
         }
     }
@@ -274,7 +273,7 @@ pub const SETTINGS: &[Setting] = &[
         // target interval and the game timer's least step from it at
         // every apply.
         target: field(0x660, Kind::U32),
-        choices: &[c("30", 30.0), c("40", 40.0), c("60", 60.0)],
+        choices: &[c("30", 30.0), c("40", 40.0), c("60", 60.0), c("120", 120.0), c("240", 240.0)],
         when: When::Now,
         env: Some("LARP_FRAME_RATE"),
     },
@@ -372,16 +371,6 @@ pub const SETTINGS: &[Setting] = &[
         env: Some("LARP_EXPOSURE"),
     },
     Setting {
-        key: "borderless",
-        page: Page::Picture,
-        label: "Borderless fullscreen",
-        about: "The window as a borderless one over its whole monitor (on), or a window with its frame (off). Alt+Enter switches too.",
-        target: Target::Borderless,
-        choices: &[c("off", 0.0), c("on", 1.0)],
-        when: When::Now,
-        env: Some("LARP_BORDERLESS"),
-    },
-    Setting {
         key: "frame_generation",
         page: Page::Picture,
         label: "Frame generation",
@@ -410,6 +399,16 @@ pub const SETTINGS: &[Setting] = &[
         choices: &[c("off", 0.0), c("on", 1.0), c("boost", 2.0)],
         when: When::Now,
         env: Some("LARP_REFLEX"),
+    },
+    Setting {
+        key: "antilag2",
+        page: Page::Picture,
+        label: "AMD Anti-Lag 2",
+        about: "The driver starts each frame's game tick as late as the card can take the frame, so what the pad does shows sooner. AMD cards. Off by itself while frame generation runs.",
+        target: Target::AntiLag2,
+        choices: &[c("off", 0.0), c("on", 1.0)],
+        when: When::Now,
+        env: Some("LARP_ANTILAG2"),
     },
     Setting {
         key: "texture_detail",

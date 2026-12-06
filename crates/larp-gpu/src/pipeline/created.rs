@@ -248,10 +248,12 @@ impl Disk {
             Err(error) if error.kind() == io::ErrorKind::NotFound => Vec::new(),
             Err(error) => return Err(error),
         };
-        let (records, whole) = parse(&bytes);
+        let mut keys = HashSet::new();
+        let whole = visit_listed(&bytes, |record| { keys.insert(record.key()); });
+        drop(bytes);
         let (shaders, shaders_whole) = shader_index(&dir.join(SHADERS_FILE))?;
         Ok(Self {
-            keys: records.iter().map(Listed::key).collect(),
+            keys,
             whole,
             shaders,
             shaders_whole,
@@ -309,7 +311,7 @@ fn write_records<'a>(
 }
 
 fn append_shaders(path: &Path, whole: u64, shaders: &[Arc<Shader>]) -> io::Result<u64> {
-    append(path, whole, SHADERS_TAG, shaders.iter().map(|shader| shader.container.as_slice()))
+    append(path, whole, SHADERS_TAG, shaders.iter().map(|shader| &*shader.container))
 }
 
 /// Appends what was put aside and the files lack: the containers first,
@@ -632,12 +634,12 @@ fn listed(body: &[u8]) -> Option<Listed> {
     Some(Listed { shaders, state })
 }
 
-/// The records of a file's bytes, and the length up to the last whole one
-/// (0 for a file of another tag, or none).
-fn parse(bytes: &[u8]) -> (Vec<Listed>, u64) {
-    let mut records = Vec::new();
+/// Visits each valid recipe in file order, returning the append boundary.
+/// Process one at a time so the decoded graphics state of every earlier
+/// recipe does not accumulate while the pending pipelines are made.
+fn visit_listed(bytes: &[u8], mut visit: impl FnMut(Listed)) -> u64 {
     if !bytes.starts_with(TAG) {
-        return (records, 0);
+        return 0;
     }
     let mut at = Reader(&bytes[TAG.len()..]);
     let mut whole = TAG.len();
@@ -645,16 +647,23 @@ fn parse(bytes: &[u8]) -> (Vec<Listed>, u64) {
         listed(body).map(|l| (len, l))
     }) {
         whole += 4 + record.0 as usize;
-        records.push(record.1);
+        visit(record.1);
     }
-    (records, whole as u64)
+    whole as u64
 }
 
-/// Every creation the file holds; empty with no cache
-/// folder or no file.
-pub(crate) fn list() -> Vec<Listed> {
-    let Some(dir) = super::blobs::dir() else { return Vec::new() };
-    parse(&std::fs::read(dir.join(FILE)).unwrap_or_default()).0
+#[cfg(test)]
+fn parse(bytes: &[u8]) -> (Vec<Listed>, u64) {
+    let mut records = Vec::new();
+    let whole = visit_listed(bytes, |record| records.push(record));
+    (records, whole)
+}
+
+/// Visits every saved creation, or nothing without a catalog file.
+pub(crate) fn visit_list(visit: impl FnMut(Listed)) {
+    if let Some(bytes) = super::blobs::dir().and_then(|dir| std::fs::read(dir.join(FILE)).ok()) {
+        visit_listed(&bytes, visit);
+    }
 }
 
 #[cfg(test)]
@@ -668,6 +677,65 @@ mod retry_tests;
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn visiting_recipes_stops_at_the_start_of_a_bad_record() {
+        let recipe = [0, 0];
+        let mut file = TAG.to_vec();
+        file.extend_from_slice(&2u32.to_le_bytes());
+        file.extend_from_slice(&recipe);
+        let whole = file.len() as u64;
+        for body in [&[1, 255][..], &recipe] {
+            file.extend_from_slice(&(body.len() as u32).to_le_bytes());
+            file.extend_from_slice(body);
+        }
+        let mut visited = 0;
+        assert_eq!(visit_listed(&file, |_| visited += 1), whole);
+        assert_eq!(visited, 1);
+        assert_eq!(visit_listed(b"wrong tag", |_| panic!("unexpected recipe")), 0);
+    }
+
+    #[test]
+    #[ignore = "offline timing: LARP_LIST_BENCH_DIR is a private, populated pipeline cache"]
+    fn compare_catalog_peak() {
+        let Some(dir) = std::env::var_os("LARP_LIST_BENCH_DIR").map(std::path::PathBuf::from) else { return };
+        let bytes = std::fs::read(dir.join(FILE)).unwrap();
+        let capacity = |record: &Listed| {
+            record.shaders.capacity() * std::mem::size_of::<(&str, String)>()
+                + record.shaders.iter().map(|(_, hash)| hash.capacity()).sum::<usize>()
+                + record.state.as_ref().map_or(0, |state| {
+                    state.capacity() * std::mem::size_of::<(u32, Vec<u8>)>()
+                        + state.iter().map(|(_, data)| data.capacity()).sum::<usize>()
+                })
+        };
+        let mut expected = None;
+        for visit in [false, true, true, false] {
+            let start = std::time::Instant::now();
+            let mut count = 0;
+            let mut hash = blake3::Hasher::new();
+            let mut largest = 0;
+            let mut total = 0;
+            let mut consume = |record: &Listed| {
+                count += 1;
+                hash.update(record.key().as_bytes());
+                let bytes = capacity(record);
+                total += bytes;
+                largest = largest.max(bytes);
+            };
+            let (whole, slots) = if visit {
+                (visit_listed(&bytes, |record| consume(&record)), 1)
+            } else {
+                let (records, whole) = parse(&bytes);
+                records.iter().for_each(consume);
+                (whole, records.capacity())
+            };
+            let peak = slots * std::mem::size_of::<Listed>() + if visit { largest } else { total };
+            assert!(count > 0);
+            let result = (count, whole, hash.finalize());
+            assert_eq!(*expected.get_or_insert(result), result);
+            println!("catalog visit={visit}: {count} recipes, {peak} recipe bytes live, {} ms", start.elapsed().as_millis());
+        }
+    }
 
     #[test]
     fn listed_shaders_share_live_creations_and_ignore_a_torn_last_record() {
@@ -685,6 +753,88 @@ mod tests {
         let mut stored = ListedShaders::new(&file);
         assert!(stored.resolve("pixel", "not in the file").is_none());
         for _ in 0..2 { assert!(Arc::ptr_eq(&live, &stored.resolve("pixel", &live.hash).unwrap())); }
+    }
+
+    /// Every listed pixel program with a kill whose killed lanes go on with their quad, in
+    /// both forms (`LARP_NO_LIVE_QUADS`): as the translator makes it by default, where the
+    /// kill asks the quad's four lanes (`isHelperLane`, `QuadReadLaneAt`) or every lane
+    /// goes on, and with the lanes leaving at the kill, where no kill does either and the
+    /// program still translates. Names the two programs of issue #353 if the list has them.
+    #[test]
+    #[ignore = "offline: LARP_LIST_BENCH_DIR is a private, populated pipeline cache"]
+    fn listed_pixel_programs_translate_without_live_quads() {
+        use larp_shader::emit::{live_quad_kills, live_quads_lowered, translate, translate_leaving_at_kills};
+        let Some(dir) = std::env::var_os("LARP_LIST_BENCH_DIR").map(std::path::PathBuf::from) else { return };
+        let bytes = std::fs::read(dir.join(SHADERS_FILE)).unwrap();
+        let stored = ListedShaders::new(&bytes);
+        let [mut programs, mut kills, mut asked, mut went_on, mut changed, mut failed] = [0usize; 6];
+        let mut named = Vec::new();
+        for (short, (_, container, _)) in &stored.0 {
+            let n = live_quad_kills(container);
+            if n == 0 {
+                continue;
+            }
+            let Ok(live) = translate(container) else { continue };
+            let [quads, all] = live_quads_lowered();
+            // (One that fell back by itself is in the other form already.)
+            if quads + all == 0 {
+                continue;
+            }
+            programs += 1;
+            kills += n;
+            asked += quads as usize;
+            went_on += all as usize;
+            match translate_leaving_at_kills(container) {
+                Ok(left) => {
+                    assert_eq!(live_quads_lowered(), [0, 0], "{short}: a kill still asks its quad");
+                    changed += usize::from(left.dxil != live.dxil);
+                    if ["c10e7d95d8266d2a", "43fc2af1f70920f1"].contains(&short.as_str()) {
+                        named.push(format!("{short}: {quads} kills ask their quad, {} -> {} bytes", live.dxil.len(), left.dxil.len()));
+                    }
+                }
+                Err(e) => {
+                    failed += 1;
+                    println!("{short}: does not translate with its killed lanes leaving at the kill: {e}");
+                }
+            }
+        }
+        println!(
+            "containers={} pixel programs in the live-quads form={programs} (kills {kills}: {asked} ask their quad, \
+             {went_on} have every lane go on); with the lanes leaving at the kill: {changed} differ, {failed} do not translate",
+            stored.0.len()
+        );
+        for line in &named {
+            println!("{line}");
+        }
+        assert!(programs > 0, "the list has no pixel program in the live-quads form");
+        assert_eq!(failed, 0);
+        assert_eq!(changed, programs, "a program is the same in both forms");
+    }
+
+    /// How many of the listed programs do not translate for a host whose widest waves are 64
+    /// lanes (AMD), and which: a program that does not translate is not drawn or dispatched
+    /// with. Run alone (it sets the host's wave size for the process).
+    #[test]
+    #[ignore = "offline: LARP_LIST_BENCH_DIR is a private, populated pipeline cache"]
+    fn listed_programs_translate_for_a_wave64_host() {
+        let Some(dir) = std::env::var_os("LARP_LIST_BENCH_DIR").map(std::path::PathBuf::from) else { return };
+        let bytes = std::fs::read(dir.join(SHADERS_FILE)).unwrap();
+        let stored = ListedShaders::new(&bytes);
+        larp_shader::emit::set_host_max_wave(64);
+        let mut failed: Vec<(String, String)> = stored
+            .0
+            .iter()
+            .filter_map(|(short, (_, container, _))| {
+                larp_shader::emit::translate(container).err().map(|e| (short.clone(), e.to_string()))
+            })
+            .collect();
+        failed.sort();
+        println!("wave64 host: containers={} do not translate={}", stored.0.len(), failed.len());
+        for (short, why) in &failed {
+            println!("  {short}: {why}");
+        }
+        let limit: usize = std::env::var("LARP_LIST_BENCH_MAX_FAILED").ok().and_then(|v| v.parse().ok()).unwrap_or(usize::MAX);
+        assert!(failed.len() <= limit, "{} programs do not translate for a 64-lane host", failed.len());
     }
 
     #[test]
