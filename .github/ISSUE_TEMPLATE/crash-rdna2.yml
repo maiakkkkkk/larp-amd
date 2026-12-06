@@ -1,0 +1,67 @@
+name: Crash report (RDNA 2)
+description: The game crashed, froze, or the GPU was removed. This one asks for the log that names the cause.
+title: "[crash] <card> — <what happened>"
+labels: ["crash", "needs-logs"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for testing. A crash report without `play.log` cannot be acted on — please use
+        **larp setup → Report → Zip logs** and attach the zip.
+
+  - type: input
+    id: card
+    attributes:
+      label: Graphics card and driver
+      description: The exact model and VRAM, and the Adrenalin version. `larp setup` shows both in the pack.
+      placeholder: "Radeon RX 6600 XT 8 GB, Adrenalin 32.0.21045.29003"
+    validations:
+      required: true
+
+  - type: input
+    id: cpu
+    attributes:
+      label: CPU, RAM, Windows
+      placeholder: "Ryzen 5 5600, 32 GB, Windows 11 26300"
+    validations:
+      required: true
+
+  - type: dropdown
+    id: console
+    attributes:
+      label: Console profile
+      options:
+        - Xbox Series S (series-s.cmd)
+        - Xbox Series X (series-x.cmd)
+    validations:
+      required: true
+
+  - type: input
+    id: build
+    attributes:
+      label: Build
+      description: The line in `BUILD.txt`, or the release tag you downloaded.
+      placeholder: "2026.12.06-amd-4.5"
+    validations:
+      required: true
+
+  - type: textarea
+    id: what
+    attributes:
+      label: What happens, and when
+      description: |
+        How long into the session, what was on screen, and whether it happens at the same point
+        every time. The exit code counts too (-2005270523, -2147483645, a black screen, a freeze).
+    validations:
+      required: true
+
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Before sending
+      options:
+        - label: GPU crash data was **On** (larp setup → Performance) for this run.
+          required: true
+        - label: The zip from **Report → Zip logs** is attached.
+          required: true
+        - label: It happens again when I start the game and try the same thing.

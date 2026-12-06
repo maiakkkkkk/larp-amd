@@ -1,0 +1,457 @@
+<Window x:Class="LarpSetup.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="larp setup" Width="1060" Height="720" MinWidth="900" MinHeight="620"
+        WindowStartupLocation="CenterScreen" Background="{DynamicResource bg}"
+        UseLayoutRounding="True" SnapsToDevicePixels="True"
+        TextOptions.TextFormattingMode="Display" FontFamily="Segoe UI">
+  <Window.Resources>
+    <SolidColorBrush x:Key="bg" Color="#0F1115"/>
+    <SolidColorBrush x:Key="sidebar" Color="#14171D"/>
+    <SolidColorBrush x:Key="card" Color="#171A21"/>
+    <SolidColorBrush x:Key="card2" Color="#1C2029"/>
+    <SolidColorBrush x:Key="border" Color="#252A34"/>
+    <SolidColorBrush x:Key="text" Color="#E6E8EE"/>
+    <SolidColorBrush x:Key="subtle" Color="#98A1B2"/>
+    <SolidColorBrush x:Key="accent" Color="#E4552D"/>
+    <SolidColorBrush x:Key="accentText" Color="#FFFFFF"/>
+    <SolidColorBrush x:Key="ok" Color="#43B581"/>
+    <SolidColorBrush x:Key="hover" Color="#20242D"/>
+
+    <!-- a card: one island of settings -->
+    <Style x:Key="Card" TargetType="Border">
+      <Setter Property="Background" Value="{DynamicResource card}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource border}"/>
+      <Setter Property="BorderThickness" Value="1"/>
+      <Setter Property="CornerRadius" Value="12"/>
+      <Setter Property="Padding" Value="18,16"/>
+      <Setter Property="Margin" Value="0,0,12,12"/>
+    </Style>
+    <Style x:Key="CardTitle" TargetType="TextBlock">
+      <Setter Property="Foreground" Value="{DynamicResource text}"/>
+      <Setter Property="FontSize" Value="13.5"/>
+      <Setter Property="FontWeight" Value="SemiBold"/>
+    </Style>
+    <Style x:Key="CardText" TargetType="TextBlock">
+      <Setter Property="Foreground" Value="{DynamicResource subtle}"/>
+      <Setter Property="FontSize" Value="11.5"/>
+      <Setter Property="TextWrapping" Value="Wrap"/>
+      <Setter Property="Margin" Value="0,4,0,12"/>
+    </Style>
+    <Style x:Key="PageTitle" TargetType="TextBlock">
+      <Setter Property="Foreground" Value="{DynamicResource text}"/>
+      <Setter Property="FontSize" Value="24"/>
+      <Setter Property="FontWeight" Value="SemiBold"/>
+    </Style>
+    <Style x:Key="PageSub" TargetType="TextBlock">
+      <Setter Property="Foreground" Value="{DynamicResource subtle}"/>
+      <Setter Property="FontSize" Value="12.5"/>
+      <Setter Property="Margin" Value="0,4,0,0"/>
+    </Style>
+
+    <!-- the sidebar's rows -->
+    <Style x:Key="Nav" TargetType="RadioButton">
+      <Setter Property="Foreground" Value="{DynamicResource subtle}"/>
+      <Setter Property="FontSize" Value="12.5"/>
+      <Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="Margin" Value="8,1"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="RadioButton">
+            <Grid>
+              <Border x:Name="bg" CornerRadius="8" Background="Transparent" Padding="12,9"/>
+              <Border x:Name="bar" Width="3" Height="16" HorizontalAlignment="Left" CornerRadius="2"
+                      Background="{DynamicResource accent}" Visibility="Collapsed" Margin="0"/>
+              <ContentPresenter Margin="12,9" VerticalAlignment="Center"/>
+            </Grid>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsMouseOver" Value="True">
+                <Setter TargetName="bg" Property="Background" Value="{DynamicResource hover}"/>
+              </Trigger>
+              <Trigger Property="IsChecked" Value="True">
+                <Setter TargetName="bg" Property="Background" Value="{DynamicResource hover}"/>
+                <Setter TargetName="bar" Property="Visibility" Value="Visible"/>
+                <Setter Property="Foreground" Value="{DynamicResource text}"/>
+                <Setter Property="FontWeight" Value="SemiBold"/>
+              </Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+
+    <!-- a choice: one pill per value -->
+    <Style x:Key="Pill" TargetType="RadioButton">
+      <Setter Property="Foreground" Value="{DynamicResource text}"/>
+      <Setter Property="FontSize" Value="12"/>
+      <Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="Margin" Value="0,0,6,6"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="RadioButton">
+            <Border x:Name="b" CornerRadius="7" Padding="12,6" Background="{DynamicResource card2}"
+                    BorderBrush="{DynamicResource border}" BorderThickness="1">
+              <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+            </Border>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsMouseOver" Value="True">
+                <Setter TargetName="b" Property="Background" Value="{DynamicResource hover}"/>
+              </Trigger>
+              <Trigger Property="IsChecked" Value="True">
+                <Setter TargetName="b" Property="Background" Value="{DynamicResource accent}"/>
+                <Setter TargetName="b" Property="BorderBrush" Value="{DynamicResource accent}"/>
+                <Setter Property="Foreground" Value="{DynamicResource accentText}"/>
+              </Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+
+    <!-- a switch, for an option that is only on or off -->
+    <Style x:Key="Switch" TargetType="CheckBox">
+      <Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="CheckBox">
+            <Grid Width="44" Height="24">
+              <Border x:Name="track" CornerRadius="12" Background="{DynamicResource card2}"
+                      BorderBrush="{DynamicResource border}" BorderThickness="1"/>
+              <Border x:Name="thumb" Width="18" Height="18" CornerRadius="9" HorizontalAlignment="Left"
+                      Margin="3,0,0,0" Background="{DynamicResource subtle}"/>
+            </Grid>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsChecked" Value="True">
+                <Setter TargetName="track" Property="Background" Value="{DynamicResource accent}"/>
+                <Setter TargetName="track" Property="BorderBrush" Value="{DynamicResource accent}"/>
+                <Setter TargetName="thumb" Property="HorizontalAlignment" Value="Right"/>
+                <Setter TargetName="thumb" Property="Margin" Value="0,0,3,0"/>
+                <Setter TargetName="thumb" Property="Background" Value="{DynamicResource accentText}"/>
+              </Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+
+    <Style x:Key="Button" TargetType="Button">
+      <Setter Property="Foreground" Value="{DynamicResource text}"/>
+      <Setter Property="Background" Value="{DynamicResource card2}"/>
+      <Setter Property="FontSize" Value="12.5"/>
+      <Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="Padding" Value="16,8"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="Button">
+            <Border x:Name="b" CornerRadius="8" Background="{TemplateBinding Background}"
+                    BorderBrush="{DynamicResource border}" BorderThickness="1" Padding="{TemplateBinding Padding}">
+              <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+            </Border>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsMouseOver" Value="True">
+                <Setter TargetName="b" Property="Background" Value="{DynamicResource hover}"/>
+              </Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+    <Style x:Key="Primary" TargetType="Button" BasedOn="{StaticResource Button}">
+      <Setter Property="Background" Value="{DynamicResource accent}"/>
+      <Setter Property="Foreground" Value="{DynamicResource accentText}"/>
+      <Setter Property="FontSize" Value="14"/>
+      <Setter Property="FontWeight" Value="SemiBold"/>
+      <Setter Property="Padding" Value="26,10"/>
+    </Style>
+
+    <Style x:Key="Box" TargetType="TextBox">
+      <Setter Property="Foreground" Value="{DynamicResource text}"/>
+      <Setter Property="Background" Value="{DynamicResource card2}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource border}"/>
+      <Setter Property="BorderThickness" Value="1"/>
+      <Setter Property="Padding" Value="10,8"/>
+      <Setter Property="FontSize" Value="12.5"/>
+      <Setter Property="CaretBrush" Value="{DynamicResource text}"/>
+    </Style>
+
+    <Style x:Key="LangPill" TargetType="RadioButton" BasedOn="{StaticResource Pill}">
+      <Setter Property="FontSize" Value="11.5"/>
+      <Setter Property="Margin" Value="0,0,4,0"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="RadioButton">
+            <Border x:Name="b" CornerRadius="6" Padding="8,4" Background="Transparent"
+                    BorderBrush="Transparent" BorderThickness="1">
+              <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+            </Border>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsMouseOver" Value="True">
+                <Setter TargetName="b" Property="Background" Value="{DynamicResource hover}"/>
+              </Trigger>
+              <Trigger Property="IsChecked" Value="True">
+                <Setter TargetName="b" Property="Background" Value="{DynamicResource card2}"/>
+                <Setter TargetName="b" Property="BorderBrush" Value="{DynamicResource accent}"/>
+                <Setter Property="Foreground" Value="{DynamicResource text}"/>
+              </Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+  </Window.Resources>
+
+  <Grid>
+    <Grid.ColumnDefinitions>
+      <ColumnDefinition Width="236"/>
+      <ColumnDefinition Width="*"/>
+    </Grid.ColumnDefinitions>
+
+    <!-- ============ sidebar ============ -->
+    <Border Grid.Column="0" Background="{DynamicResource sidebar}"
+            BorderBrush="{DynamicResource border}" BorderThickness="0,0,1,0">
+      <Grid>
+        <Grid.RowDefinitions>
+          <RowDefinition Height="Auto"/>
+          <RowDefinition Height="*"/>
+          <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+
+        <StackPanel Margin="20,22,20,18">
+          <TextBlock x:Name="AppName" Foreground="{DynamicResource text}" FontSize="17" FontWeight="SemiBold"/>
+          <TextBlock x:Name="AppSub" Foreground="{DynamicResource subtle}" FontSize="11.5"
+                     TextWrapping="Wrap" Margin="0,2,0,0"/>
+        </StackPanel>
+
+        <StackPanel Grid.Row="1" x:Name="NavPanel">
+          <RadioButton x:Name="NavStart" Style="{StaticResource Nav}" GroupName="nav" IsChecked="True"/>
+          <RadioButton x:Name="NavPicture" Style="{StaticResource Nav}" GroupName="nav"/>
+          <RadioButton x:Name="NavFg" Style="{StaticResource Nav}" GroupName="nav"/>
+          <RadioButton x:Name="NavPerf" Style="{StaticResource Nav}" GroupName="nav"/>
+          <RadioButton x:Name="NavReport" Style="{StaticResource Nav}" GroupName="nav"/>
+        </StackPanel>
+
+        <Border Grid.Row="2" Background="{DynamicResource card}" CornerRadius="10" Margin="14,0,14,14" Padding="12,10">
+          <StackPanel>
+            <TextBlock x:Name="StatusTitle" Foreground="{DynamicResource subtle}" FontSize="10.5"/>
+            <StackPanel Orientation="Horizontal" Margin="0,4,0,0">
+              <Ellipse x:Name="StatusDot" Width="8" Height="8" Fill="{DynamicResource ok}" VerticalAlignment="Center"/>
+              <TextBlock x:Name="StatusText" Foreground="{DynamicResource text}" FontSize="11.5"
+                         Margin="7,0,0,0" TextTrimming="CharacterEllipsis"/>
+            </StackPanel>
+          </StackPanel>
+        </Border>
+      </Grid>
+    </Border>
+
+    <!-- ============ content ============ -->
+    <Grid Grid.Column="1">
+      <Grid.RowDefinitions>
+        <RowDefinition Height="Auto"/>
+        <RowDefinition Height="*"/>
+        <RowDefinition Height="Auto"/>
+      </Grid.RowDefinitions>
+
+      <!-- header -->
+      <Grid Grid.Row="0" Margin="26,22,26,14">
+        <Grid.ColumnDefinitions>
+          <ColumnDefinition Width="*"/>
+          <ColumnDefinition Width="Auto"/>
+        </Grid.ColumnDefinitions>
+        <StackPanel Grid.Column="0">
+          <TextBlock x:Name="HeaderTitle" Style="{StaticResource PageTitle}"/>
+          <TextBlock x:Name="HeaderSub" Style="{StaticResource PageSub}"/>
+        </StackPanel>
+        <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+          <StackPanel x:Name="LangPanel" Orientation="Horizontal" Margin="0,0,14,0"/>
+          <Border Background="{DynamicResource card}" CornerRadius="8" BorderBrush="{DynamicResource border}"
+                  BorderThickness="1" Padding="8,5">
+            <StackPanel Orientation="Horizontal">
+              <TextBlock x:Name="ThemeIcon" Text="◐" Foreground="{DynamicResource subtle}" FontSize="13"
+                         VerticalAlignment="Center" Margin="0,0,6,0"/>
+              <CheckBox x:Name="ThemeSwitch" Style="{StaticResource Switch}" VerticalAlignment="Center"/>
+            </StackPanel>
+          </Border>
+        </StackPanel>
+      </Grid>
+
+      <!-- pages -->
+      <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" Padding="26,0,14,0">
+        <Grid>
+          <!-- start -->
+          <StackPanel x:Name="PageStart">
+            <Border Style="{StaticResource Card}">
+              <StackPanel>
+                <TextBlock x:Name="GameCardTitle" Style="{StaticResource CardTitle}"/>
+                <TextBlock x:Name="GameCardHint" Style="{StaticResource CardText}"/>
+                <Grid>
+                  <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                  </Grid.ColumnDefinitions>
+                  <TextBox x:Name="GamePath" Style="{StaticResource Box}" Grid.Column="0"/>
+                  <Button x:Name="BrowseButton" Style="{StaticResource Button}" Grid.Column="1" Margin="8,0,0,0"/>
+                </Grid>
+                <TextBlock x:Name="GameStatus" FontSize="11.5" Margin="0,8,0,0" TextWrapping="Wrap"
+                           Foreground="{DynamicResource subtle}"/>
+              </StackPanel>
+            </Border>
+
+            <Border Style="{StaticResource Card}">
+              <StackPanel>
+                <TextBlock x:Name="PresetCardTitle" Style="{StaticResource CardTitle}"/>
+                <TextBlock x:Name="PresetCardHint" Style="{StaticResource CardText}"/>
+                <StackPanel x:Name="PresetPills" Orientation="Horizontal"/>
+              </StackPanel>
+            </Border>
+          </StackPanel>
+
+          <!-- picture -->
+          <StackPanel x:Name="PagePicture" Visibility="Collapsed">
+            <Grid>
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="*"/>
+              </Grid.ColumnDefinitions>
+              <Border Style="{StaticResource Card}" Grid.Column="0">
+                <StackPanel>
+                  <TextBlock x:Name="ResCardTitle" Style="{StaticResource CardTitle}"/>
+                  <TextBlock x:Name="ResCardHint" Style="{StaticResource CardText}"/>
+                  <WrapPanel x:Name="ResPills"/>
+                </StackPanel>
+              </Border>
+              <Border Style="{StaticResource Card}" Grid.Column="1">
+                <StackPanel>
+                  <TextBlock x:Name="SharpCardTitle" Style="{StaticResource CardTitle}"/>
+                  <TextBlock x:Name="SharpCardHint" Style="{StaticResource CardText}"/>
+                  <WrapPanel x:Name="SharpPills"/>
+                </StackPanel>
+              </Border>
+            </Grid>
+            <Grid>
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="*"/>
+              </Grid.ColumnDefinitions>
+              <Border Style="{StaticResource Card}" Grid.Column="0">
+                <StackPanel>
+                  <TextBlock x:Name="TextureCardTitle" Style="{StaticResource CardTitle}"/>
+                  <TextBlock x:Name="TextureCardHint" Style="{StaticResource CardText}"/>
+                  <WrapPanel x:Name="TexturePills"/>
+                </StackPanel>
+              </Border>
+              <Border Style="{StaticResource Card}" Grid.Column="1">
+                <StackPanel>
+                  <TextBlock x:Name="UpscalerCardTitle" Style="{StaticResource CardTitle}"/>
+                  <TextBlock x:Name="UpscalerCardHint" Style="{StaticResource CardText}"/>
+                  <WrapPanel x:Name="UpscalerPills"/>
+                </StackPanel>
+              </Border>
+            </Grid>
+            <Border Style="{StaticResource Card}">
+              <StackPanel>
+                <TextBlock x:Name="ModeCardTitle" Style="{StaticResource CardTitle}"/>
+                <TextBlock x:Name="ModeCardHint" Style="{StaticResource CardText}"/>
+                <WrapPanel x:Name="ModePills"/>
+              </StackPanel>
+            </Border>
+          </StackPanel>
+
+          <!-- frame generation -->
+          <StackPanel x:Name="PageFg" Visibility="Collapsed">
+            <Grid>
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="*"/>
+              </Grid.ColumnDefinitions>
+              <Border Style="{StaticResource Card}" Grid.Column="0">
+                <StackPanel>
+                  <TextBlock x:Name="FgCountTitle" Style="{StaticResource CardTitle}"/>
+                  <TextBlock x:Name="FgCountHint" Style="{StaticResource CardText}"/>
+                  <WrapPanel x:Name="FgCountPills"/>
+                </StackPanel>
+              </Border>
+              <Border Style="{StaticResource Card}" Grid.Column="1">
+                <StackPanel>
+                  <TextBlock x:Name="FgGenTitle" Style="{StaticResource CardTitle}"/>
+                  <TextBlock x:Name="FgGenHint" Style="{StaticResource CardText}"/>
+                  <WrapPanel x:Name="FgGenPills"/>
+                </StackPanel>
+              </Border>
+            </Grid>
+          </StackPanel>
+
+          <!-- performance -->
+          <StackPanel x:Name="PagePerf" Visibility="Collapsed">
+            <Grid>
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="*"/>
+              </Grid.ColumnDefinitions>
+              <Border Style="{StaticResource Card}" Grid.Column="0">
+                <StackPanel>
+                  <TextBlock x:Name="CapCardTitle" Style="{StaticResource CardTitle}"/>
+                  <TextBlock x:Name="CapCardHint" Style="{StaticResource CardText}"/>
+                  <WrapPanel x:Name="CapPills"/>
+                </StackPanel>
+              </Border>
+              <Border Style="{StaticResource Card}" Grid.Column="1">
+                <StackPanel>
+                  <TextBlock x:Name="BudgetCardTitle" Style="{StaticResource CardTitle}"/>
+                  <TextBlock x:Name="BudgetCardHint" Style="{StaticResource CardText}"/>
+                  <WrapPanel x:Name="BudgetPills"/>
+                </StackPanel>
+              </Border>
+            </Grid>
+            <Border Style="{StaticResource Card}">
+              <Grid>
+                <StackPanel>
+                  <TextBlock x:Name="GpuCardTitle" Style="{StaticResource CardTitle}"/>
+                  <TextBlock x:Name="GpuCardHint" Style="{StaticResource CardText}" Margin="0,4,90,0"/>
+                </StackPanel>
+                <CheckBox x:Name="GpuSwitch" Style="{StaticResource Switch}" HorizontalAlignment="Right"
+                          VerticalAlignment="Top"/>
+              </Grid>
+            </Border>
+          </StackPanel>
+
+          <!-- report -->
+          <StackPanel x:Name="PageReport" Visibility="Collapsed">
+            <Border Style="{StaticResource Card}">
+              <StackPanel>
+                <TextBlock x:Name="LogsCardTitle" Style="{StaticResource CardTitle}"/>
+                <TextBlock x:Name="LogsCardHint" Style="{StaticResource CardText}"/>
+                <StackPanel Orientation="Horizontal">
+                  <Button x:Name="OpenLogsButton" Style="{StaticResource Button}" Margin="0,0,8,0"/>
+                  <Button x:Name="ZipLogsButton" Style="{StaticResource Button}"/>
+                </StackPanel>
+                <TextBlock x:Name="LogsStatus" Foreground="{DynamicResource subtle}" FontSize="11.5" Margin="0,8,0,0"/>
+              </StackPanel>
+            </Border>
+            <Border Style="{StaticResource Card}">
+              <StackPanel>
+                <TextBlock x:Name="ReportCardTitle" Style="{StaticResource CardTitle}"/>
+                <TextBlock x:Name="ReportCardHint" Style="{StaticResource CardText}"/>
+                <Button x:Name="IssueButton" Style="{StaticResource Button}" HorizontalAlignment="Left"/>
+              </StackPanel>
+            </Border>
+          </StackPanel>
+        </Grid>
+      </ScrollViewer>
+
+      <!-- footer -->
+      <Border Grid.Row="2" Background="{DynamicResource sidebar}" BorderBrush="{DynamicResource border}"
+              BorderThickness="0,1,0,0" Padding="26,12">
+        <Grid>
+          <StackPanel VerticalAlignment="Center">
+            <TextBlock x:Name="RestartNote" Foreground="{DynamicResource subtle}" FontSize="11.5"/>
+            <TextBlock x:Name="SavedText" Foreground="{DynamicResource ok}" FontSize="11.5" Margin="0,2,0,0"/>
+          </StackPanel>
+          <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+            <Button x:Name="SaveButton" Style="{StaticResource Button}" Margin="0,0,10,0"/>
+            <Button x:Name="PlayButton" Style="{StaticResource Primary}"/>
+          </StackPanel>
+        </Grid>
+      </Border>
+    </Grid>
+  </Grid>
+</Window>
