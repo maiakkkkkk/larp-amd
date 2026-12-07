@@ -5,6 +5,7 @@ using System.IO;
 using System.IO.Compression;
 using System.Linq;
 using System.Runtime.InteropServices;
+using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
@@ -72,6 +73,11 @@ public partial class MainWindow : Window
     }
 
     private string _preset = "s";
+
+    /// <summary>A release this window or the pack has above what is running.</summary>
+    private Updates.Release? _setupUpdate;
+    private Updates.Release? _packUpdate;
+    private bool _checking;
 
     private string T(string key) => Locales.Text(_lang, key);
 
@@ -207,7 +213,11 @@ public partial class MainWindow : Window
         RestartNote.Text = T("restart_note");
         SaveButton.Content = T("save");
         PlayButton.Content = T("play");
-        StatusTitle.Text = T("status");
+        if (_updateLabel.Length == 0)
+        {
+            _updateLabel = T("update_check");
+        }
+        UpdateLabel.Text = _updateLabel;
 
         ShowPage(_page);
         LoadValues();
@@ -268,6 +278,15 @@ public partial class MainWindow : Window
     }
 
     // ----------------------------------------------------------------- values
+    private string _updateLabel = "";
+
+    private void SetUpdateState(string label, string colour)
+    {
+        _updateLabel = label;
+        UpdateLabel.Text = label;
+        UpdateDot.Fill = (Brush)Resources[colour];
+    }
+
     private void ShowPage(string page)
     {
         _page = page;
@@ -481,15 +500,11 @@ public partial class MainWindow : Window
         if (dir.Length == 0)
         {
             GameStatus.Text = T("game_empty");
-            StatusDot.Fill = (Brush)Resources["subtle"];
-            StatusText.Text = T("game_empty");
             PlayButton.IsEnabled = false;
             return;
         }
         var ok = Pack.LooksLikeGame(dir);
         GameStatus.Text = ok ? T("game_ok") : T("game_bad");
-        StatusDot.Fill = (Brush)Resources[ok ? "ok" : "accent"];
-        StatusText.Text = ok ? Path.GetFileName(dir) : T("game_bad");
         PlayButton.IsEnabled = ok;
     }
 
@@ -551,7 +566,23 @@ public partial class MainWindow : Window
         ZipLogsButton.Click += (_, _) => ZipLogs();
 
         IssueButton.Click += (_, _) => Open(IssueUrl);
-        StatusText.MouseLeftButtonUp += (_, _) => Open(ReportUrl);
+
+        UpdateButton.Click += async (_, _) =>
+        {
+            if (_setupUpdate is not null)
+            {
+                await SelfUpdateAsync(_setupUpdate);
+            }
+            else if (_packUpdate is not null)
+            {
+                Updates.Open(_packUpdate.Url);
+            }
+            else
+            {
+                await CheckUpdatesAsync();
+            }
+        };
+
     }
 
     private void SetThemeFromSwitch()
@@ -651,6 +682,75 @@ public partial class MainWindow : Window
         {
             LogsStatus.Text = T("no_zip") + " (" + e.Message + ")";
         }
+    }
+
+    /// <summary>Asks both repositories what the newest release is: this window's
+    /// own, and the pack's. The button then offers the one that applies.</summary>
+    public async Task CheckUpdatesAsync()
+    {
+        if (_checking)
+        {
+            return;
+        }
+        _checking = true;
+        SetUpdateState(T("update_checking"), "subtle");
+        try
+        {
+            var setup = await Updates.LatestAsync("maiakkkkkk/larp-amd", "LarpSetup");
+            var pack = await Updates.LatestAsync("iceboerg00/larp-amd");
+            _setupUpdate = setup is not null && Updates.IsNewer(setup.Tag, "v" + Updates.Version) ? setup : null;
+            _packUpdate = pack;
+
+            if (_setupUpdate is not null)
+            {
+                SetUpdateState(T("update_setup") + _setupUpdate.Tag, "accent");
+                UpdateButton.ToolTip = T("update_download");
+                return;
+            }
+            if (_packUpdate is not null)
+            {
+                SetUpdateState(T("update_pack") + _packUpdate.Tag, "accent");
+                UpdateButton.ToolTip = _packUpdate.Name;
+                return;
+            }
+            SetUpdateState(T("update_current") + " (" + Updates.Version + ")", "ok");
+            File.WriteAllText(Path.Combine(_pack.Root, "setup-update-check.txt"),
+                "setup: " + (setup is null ? "(unreadable)" : setup.Tag) + Environment.NewLine
+                + "pack: " + (pack is null ? "(unreadable)" : pack.Tag) + Environment.NewLine
+                + "label: " + _updateLabel);
+            UpdateButton.ToolTip = "";
+        }
+        finally
+        {
+            _checking = false;
+        }
+    }
+
+    private async Task SelfUpdateAsync(Updates.Release release)
+    {
+        if (release.AssetUrl is null)
+        {
+            Updates.Open(release.Url);
+            return;
+        }
+        SetUpdateState(T("update_checking"), "subtle");
+        var (ok, path, why) = await Updates.DownloadAsync(release.AssetUrl, "LarpSetup-new.exe");
+        if (!ok)
+        {
+            SetUpdateState(T("update_failed"), "accent");
+            UpdateButton.ToolTip = why;
+            return;
+        }
+        var target = Path.Combine(_pack.Root, "LarpSetup.exe");
+        if (!Updates.ReplaceSelf(path, target, out var replaceWhy))
+        {
+            SetUpdateState(T("update_failed"), "accent");
+            UpdateButton.ToolTip = replaceWhy;
+            return;
+        }
+        SetUpdateState(T("update_restart"), "ok");
+        // the window closes so the script can swap the file it is running from
+        Application.Current.Shutdown();
     }
 
     private static void Open(string url) =>

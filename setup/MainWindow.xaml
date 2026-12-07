@@ -305,16 +305,15 @@
           <RadioButton x:Name="NavReport" Style="{StaticResource Nav}" GroupName="nav"/>
         </StackPanel>
 
-        <Border Grid.Row="2" Background="{DynamicResource card}" CornerRadius="10" Margin="14,0,14,14" Padding="12,10">
-          <StackPanel>
-            <TextBlock x:Name="StatusTitle" Foreground="{DynamicResource subtle}" FontSize="10.5"/>
-            <StackPanel Orientation="Horizontal" Margin="0,4,0,0">
-              <Ellipse x:Name="StatusDot" Width="8" Height="8" Fill="{DynamicResource ok}" VerticalAlignment="Center"/>
-              <TextBlock x:Name="StatusText" Foreground="{DynamicResource text}" FontSize="11.5"
-                         Margin="7,0,0,0" TextTrimming="CharacterEllipsis"/>
+        <StackPanel Grid.Row="2" Margin="10,0,10,14">
+          <Button x:Name="UpdateButton" Style="{StaticResource Button}" HorizontalAlignment="Stretch">
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+              <Ellipse x:Name="UpdateDot" Width="8" Height="8" Fill="{DynamicResource subtle}"
+                       VerticalAlignment="Center" Margin="0,0,8,0"/>
+              <TextBlock x:Name="UpdateLabel" VerticalAlignment="Center" FontSize="12"/>
             </StackPanel>
-          </StackPanel>
-        </Border>
+          </Button>
+        </StackPanel>
       </Grid>
     </Border>
 
