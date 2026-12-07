@@ -31,6 +31,13 @@ public partial class App : Application
         }
 
         var window = new MainWindow();
+        if (Array.IndexOf(args, "--save") >= 0)
+        {
+            window.SaveForTest();
+            window.Close();
+            Shutdown();
+            return;
+        }
         if (shotAt < 0 || shotAt + 1 >= args.Length)
         {
             window.ShowDialog();

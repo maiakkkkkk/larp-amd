@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Text;
 using System.Windows;
 
@@ -133,8 +134,31 @@ public sealed class Pack
         }
     }
 
-    public bool GameFound => GameDir.Length > 0
-        && File.Exists(Path.Combine(GameDir, "game_scarlett_master.exe"));
+    /// <summary>Whether the folder looks like the game's: an executable and
+    /// the data files the game streams from. The name of the executable is
+    /// not written here on purpose.</summary>
+    public static bool LooksLikeGame(string dir)
+    {
+        if (string.IsNullOrWhiteSpace(dir) || !Directory.Exists(dir))
+        {
+            return false;
+        }
+        try
+        {
+            if (!Directory.EnumerateFiles(dir, "*.exe").Any())
+            {
+                return false;
+            }
+            return Directory.EnumerateFiles(dir, "*.ttpf").Any()
+                || Directory.EnumerateDirectories(dir, "data", SearchOption.AllDirectories).Any();
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
+    public bool GameFound => LooksLikeGame(GameDir);
 
     public Dictionary<string, string> Options => Ini.Read(OptionsFile);
     public Dictionary<string, string> Settings => Ini.Read(SettingsFile);

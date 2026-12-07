@@ -10,7 +10,7 @@
     <LangVersion>latest</LangVersion>
     <AssemblyName>LarpSetup</AssemblyName>
     <RootNamespace>LarpSetup</RootNamespace>
-    <ApplicationIcon></ApplicationIcon>
+    <ApplicationIcon>Assets\app.ico</ApplicationIcon>
     <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
     <EnableWindowsTargeting>true</EnableWindowsTargeting>
     <PublishSingleFile>false</PublishSingleFile>
@@ -21,5 +21,10 @@
     <Company>larp-amd-community</Company>
     <Description>Pre-launcher for larp (Xbox Series compatibility layer)</Description>
   </PropertyGroup>
+
+
+  <ItemGroup>
+    <Resource Include="Assets\logo.png" />
+  </ItemGroup>
 
 </Project>

@@ -23,12 +23,21 @@ public partial class MainWindow : Window
         { "default", "native", "ultra quality", "quality", "balanced", "performance", "ultra performance" };
     private static readonly string[] Sharpenings = { "default", "off", "0.1", "0.2", "0.3", "0.5", "0.8", "1" };
     private static readonly string[] FgCounts = { "default", "off", "2x", "3x", "4x", "5x", "6x" };
-    private static readonly string[] FgGens = { "default", "mvfg", "fsr", "xess", "dlss" };
+    private static readonly string[] FgGensAll = { "default", "mvfg", "fsr", "xess", "dlss", "dittosr" };
     private static readonly string[] Caps = { "30", "40", "60" };
     private static readonly string[] Budgets = { "default", "2400", "3000", "4000", "5000" };
     private static readonly string[] Textures = { "default", "full", "1 level down", "2 levels down" };
 
     private readonly Pack _pack = Pack.Discover();
+    private readonly Capabilities _caps;
+
+    /// <summary>Flags for the language list. Windows draws these itself, so no
+    /// image ships for them.</summary>
+    private static readonly Dictionary<string, string> Flags = new()
+    {
+        ["pt"] = "\U0001F1E7\U0001F1F7", ["en"] = "\U0001F1FA\U0001F1F8", ["es"] = "\U0001F1EA\U0001F1F8",
+        ["de"] = "\U0001F1E9\U0001F1EA", ["fr"] = "\U0001F1EB\U0001F1F7", ["it"] = "\U0001F1EE\U0001F1F9",
+    };
     private string _lang = "en";
     private string _theme = "dark";
     private string _page = "start";
@@ -39,8 +48,9 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+        _caps = Capabilities.Read(_pack.LarpExe);
         LoadState();
-        BuildLanguagePills();
+        BuildLanguages();
         ApplyTheme();
         ApplyLanguage();
         LoadValues();
@@ -118,28 +128,33 @@ public partial class MainWindow : Window
     }
 
     // --------------------------------------------------------------- language
-    private void BuildLanguagePills()
+    private void BuildLanguages()
     {
-        LangPanel.Children.Clear();
+        LangCombo.Items.Clear();
         foreach (var code in Locales.Order)
         {
-            var pill = new RadioButton
+            var item = new ComboBoxItem
             {
-                Style = (Style)Resources["LangPill"],
-                Content = code.ToUpperInvariant(),
+                Content = Flags[code] + "  " + Locales.NativeNames[code],
                 Tag = code,
-                GroupName = "lang",
-                IsChecked = code == _lang,
-                ToolTip = Locales.NativeNames[code],
+                ToolTip = code.ToUpperInvariant(),
             };
-            pill.Checked += (_, _) =>
+            if (code == _lang)
             {
-                _lang = code;
-                _pack.SaveState(_lang, _theme, _preset);
-                ApplyLanguage();
-            };
-            LangPanel.Children.Add(pill);
+                item.IsSelected = true;
+            }
+            LangCombo.Items.Add(item);
         }
+        LangCombo.SelectionChanged += (_, _) =>
+        {
+            if (LangCombo.SelectedItem is not ComboBoxItem { Tag: string code } || code == _lang)
+            {
+                return;
+            }
+            _lang = code;
+            _pack.SaveState(_lang, _theme, _preset);
+            ApplyLanguage();
+        };
     }
 
     private void ApplyLanguage()
@@ -201,6 +216,56 @@ public partial class MainWindow : Window
 
     /// <summary>Opens a page by name, for --page in the screenshot mode.</summary>
     public void Navigate(string page) => ShowPage(page);
+
+    /// <summary>Picks values, saves, and prints what the files then hold: the
+    /// path the Save button takes, without somebody clicking it.</summary>
+    public string SaveForTest()
+    {
+        void Pick(Panel panel, string value)
+        {
+            foreach (var child in panel.Children)
+            {
+                if (child is RadioButton pill && (string)pill.Tag == value)
+                {
+                    pill.IsChecked = true;
+                }
+            }
+        }
+        Pick(ResPills, "1920x1080");
+        Pick(UpscalerPills, "fsr");
+        Pick(ModePills, "balanced");
+        Pick(SharpPills, "0.2");
+        Pick(TexturePills, "2 levels down");
+        Pick(FgCountPills, "2x");
+        Pick(CapPills, "40");
+        Pick(BudgetPills, "default");
+        GpuSwitch.IsChecked = true;
+        Save();
+
+        var settings = Ini.Read(_pack.SettingsFile);
+        var options = Ini.Read(_pack.OptionsFile);
+        var lines = new List<string> { "generators: " + string.Join(", ", _caps.Generators()) };
+        foreach (var key in new[] { "resolution", "upscaler", "upscaler_mode", "upscaler_sharpening",
+                                    "frame_generation", "frame_generator", "texture_detail" })
+        {
+            lines.Add(key + " = " + (settings.TryGetValue(key, out var v) ? v : "(missing)"));
+        }
+        foreach (var key in new[] { "frame_rate", "stream_budget", "gpu_debug" })
+        {
+            lines.Add(key + " = " + (options.TryGetValue(key, out var v) ? v : "(missing)"));
+        }
+        // the theme, both ways: this is how the window failed to come back
+        ThemeSwitch.IsChecked = true;
+        SetThemeFromSwitch();
+        var afterLight = _theme;
+        ThemeSwitch.IsChecked = false;
+        SetThemeFromSwitch();
+        lines.Add("theme: dark -> " + afterLight + " -> " + _theme);
+        lines.Add("theme = " + _theme + ", language = " + _lang);
+        var report = string.Join(Environment.NewLine, lines);
+        File.WriteAllText(Path.Combine(_pack.Root, "setup-selftest.txt"), report);
+        return report;
+    }
 
     // ----------------------------------------------------------------- values
     private void ShowPage(string page)
@@ -292,10 +357,11 @@ public partial class MainWindow : Window
             {
                 ["default"] = auto, ["off"] = T("off"),
             });
-        Fill(FgGenPills, FgGens, Get(settings, "frame_generator", "default"), "fgg",
+        Fill(FgGenPills, _caps.Generators().ToArray(), Get(settings, "frame_generator", "default"), "fgg",
             v => _pending["frame_generator"] = v, new Dictionary<string, string>
             {
                 ["default"] = auto, ["mvfg"] = "MVFG", ["fsr"] = "FSR", ["xess"] = "XeSS", ["dlss"] = "DLSS",
+                ["dittosr"] = "DittoSR",
             });
 
         Fill(CapPills, Caps, Get(options, "frame_rate", "30"), "cap",
@@ -324,6 +390,11 @@ public partial class MainWindow : Window
         Dictionary<string, string> labels)
     {
         panel.Children.Clear();
+        if (current.Length > 0
+            && !items.Any(i => string.Equals(i, current, StringComparison.OrdinalIgnoreCase)))
+        {
+            items = items.Append(current).ToArray();
+        }
         RadioButton? first = null;
         RadioButton? match = null;
         foreach (var item in items)
@@ -415,7 +486,7 @@ public partial class MainWindow : Window
             PlayButton.IsEnabled = false;
             return;
         }
-        var ok = File.Exists(Path.Combine(dir, "game_scarlett_master.exe"));
+        var ok = Pack.LooksLikeGame(dir);
         GameStatus.Text = ok ? T("game_ok") : T("game_bad");
         StatusDot.Fill = (Brush)Resources[ok ? "ok" : "accent"];
         StatusText.Text = ok ? Path.GetFileName(dir) : T("game_bad");
@@ -431,11 +502,10 @@ public partial class MainWindow : Window
         NavPerf.Checked += (_, _) => ShowPage("perf");
         NavReport.Checked += (_, _) => ShowPage("report");
 
-        ThemeSwitch.Checked += (_, _) =>
-        {
-            _theme = ThemeSwitch.IsChecked == true ? "light" : "dark";
-            ApplyTheme();
-        };
+        // both ways: Unchecked never fires Checked, which is why the window
+        // could go to light and never come back
+        ThemeSwitch.Checked += (_, _) => SetThemeFromSwitch();
+        ThemeSwitch.Unchecked += (_, _) => SetThemeFromSwitch();
 
         BrowseButton.Click += (_, _) =>
         {
@@ -482,6 +552,17 @@ public partial class MainWindow : Window
 
         IssueButton.Click += (_, _) => Open(IssueUrl);
         StatusText.MouseLeftButtonUp += (_, _) => Open(ReportUrl);
+    }
+
+    private void SetThemeFromSwitch()
+    {
+        var wanted = ThemeSwitch.IsChecked == true ? "light" : "dark";
+        if (wanted == _theme)
+        {
+            return;
+        }
+        _theme = wanted;
+        ApplyTheme();
     }
 
     private void Save()
